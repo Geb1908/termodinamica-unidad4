@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Procesos Gases Ideales</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7c3aed;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px 20px;
+  }
+  header { text-align: center; margin-bottom: 32px; }
+  .header-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    opacity: 0.8;
+  }
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(20px, 4vw, 32px);
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -1px;
+    line-height: 1.1;
+  }
+  h1 span { color: var(--accent); }
+  .subtitle { margin-top: 8px; color: var(--text-muted); font-size: 14px; font-weight: 300; }
+
+  .grid-main {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .grid-main { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+  .card-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .slider-section { margin-bottom: 20px; }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+  .slider-label { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+  .slider-value { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--accent); }
+
+  .process-name {
+    font-size: 11px;
+    color: var(--yellow);
+    font-family: var(--mono);
+    text-align: right;
+    margin-bottom: 8px;
+    min-height: 16px;
+  }
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent3) 50%, var(--accent2) 100%);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--bg);
+    box-shadow: 0 0 10px rgba(0,212,255,0.5);
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+    box-shadow: 0 0 16px rgba(0,212,255,0.8);
+  }
+  .quick-btns {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .btn-quick {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 7px 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    line-height: 1.4;
+  }
+  .btn-quick:hover, .btn-quick.active {
+    background: rgba(0,212,255,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .state-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .state-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .state-box.state1 { border-left: 3px solid var(--accent); }
+  .state-box.state2 { border-left: 3px solid var(--accent2); }
+  .state-box-title { font-family: var(--mono); font-size: 10px; color: var(--text-muted); margin-bottom: 8px; letter-spacing: 2px; }
+  .input-row { margin-bottom: 8px; }
+  .input-row label { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-muted); margin-bottom: 3px; font-family: var(--mono); }
+  .input-row input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 6px 8px;
+    outline: none;
+    transition: border-color 0.2s, opacity 0.2s;
+  }
+  .input-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,212,255,0.1); }
+  .input-row input.locked {
+    opacity: 0.55;
+    cursor: default;
+    border-style: dashed;
+    border-color: var(--yellow);
+  }
+
+  .result-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .result-label { font-family: var(--mono); font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
+  .result-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .result-value { font-family: var(--mono); font-size: 14px; font-weight: 700; }
+  .val-w { color: var(--accent2); }
+  .val-q { color: var(--green); }
+  .val-u { color: var(--accent3); }
+
+  .charts-col { display: flex; flex-direction: column; gap: 20px; }
+  .chart-wrap {
+    position: relative;
+    background: var(--surface);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    padding: 20px;
+    overflow: hidden;
+  }
+  .chart-wrap::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+  }
+  canvas { display: block; }
+
+  .equation-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px;
+    background: var(--surface2);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 15px;
+    flex-wrap: wrap;
+  }
+  .eq-symbol { color: var(--text-muted); font-size: 16px; }
+
+  .sign-note {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    padding: 8px 10px;
+    background: rgba(124,58,237,0.07);
+    border: 1px solid rgba(124,58,237,0.2);
+    border-radius: 5px;
+    margin-bottom: 10px;
+    line-height: 1.7;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .badge-iso { background: rgba(0,212,255,0.1); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+
+  .process-info {
+    padding: 10px 12px;
+    background: rgba(0,212,255,0.05);
+    border: 1px solid rgba(0,212,255,0.15);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-top: 12px;
+    min-height: 52px;
+    font-family: var(--sans);
+  }
+  .units-note { font-family: var(--mono); font-size: 10px; color: var(--text-muted); text-align: center; margin-top: 8px; letter-spacing: 1px; }
+
+  .locked-pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 8px;
+    color: var(--yellow);
+    background: rgba(245,158,11,0.12);
+    border: 1px solid rgba(245,158,11,0.35);
+    border-radius: 4px;
+    padding: 1px 5px;
+    vertical-align: middle;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="header-label">⚗ Termodinámica · Gases Ideales</div>
+    <h1>Procesos <span>Politrópicos</span></h1>
+    <p class="subtitle">Simulador interactivo · PV<sup>n</sup> = constante · Primera Ley de la Termodinámica</p>
+  </header>
+
+  <div class="grid-main">
+
+    <!-- ═══ LEFT PANEL ═══ -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+
+      <!-- n slider -->
+      <div class="card">
+        <div class="card-title">Índice Politrópico</div>
+        <div class="slider-section">
+          <div class="slider-header">
+            <span class="slider-label">n =</span>
+            <span class="slider-value" id="nDisplay">1.40</span>
+          </div>
+          <div class="process-name" id="processName">Proceso Isentrópico (γ = 1.4)</div>
+          <input type="range" id="nSlider" min="0" max="1.6" step="0.01" value="1.4">
+          <div class="quick-btns">
+            <button class="btn-quick" onclick="setN(0)">n=0<br><span style="font-size:9px;color:#64748b">Isobárico</span></button>
+            <button class="btn-quick" onclick="setN(1)">n=1<br><span style="font-size:9px;color:#64748b">Isotérmico</span></button>
+            <button class="btn-quick active" onclick="setN(1.4)">n=γ<br><span style="font-size:9px;color:#64748b">Isentrópico</span></button>
+            <button class="btn-quick" onclick="setN('inf')">n=∞<br><span style="font-size:9px;color:#64748b">Isocórico</span></button>
+          </div>
+        </div>
+        <div class="process-info" id="processInfo">
+          El proceso isentrópico (adiabático reversible) no intercambia calor con el entorno. Q = 0, todo el trabajo proviene del cambio en energía interna.
+        </div>
+        <div class="units-note">γ (aire) = 1.4 &nbsp;·&nbsp; R = 8.314 J/(mol·K)</div>
+      </div>
+
+      <!-- State inputs -->
+      <div class="card">
+        <div class="card-title">Estados del Sistema</div>
+        <div class="state-grid">
+          <div class="state-box state1">
+            <div class="state-box-title">ESTADO 1</div>
+            <div class="input-row">
+              <label>P₁ (kPa)</label>
+              <input type="number" id="P1" value="100" min="1" max="5000" step="1" oninput="update()">
+            </div>
+            <div class="input-row">
+              <label>V₁ (L)</label>
+              <input type="number" id="V1" value="10" min="0.1" max="500" step="0.5" oninput="onV1Change()">
+            </div>
+            <div class="input-row">
+              <label id="T1label">T₁ (K) ← calculado</label>
+              <input type="number" id="T1" readonly class="locked" min="1" max="10000" step="1" oninput="onT1Change()">
+            </div>
+          </div>
+          <div class="state-box state2">
+            <div class="state-box-title">ESTADO 2</div>
+            <div class="input-row">
+              <label>V₂ (L) &nbsp;<span id="v2Pill" class="locked-pill" style="display:none;">= V₁</span></label>
+              <input type="number" id="V2" value="2" min="0.1" max="500" step="0.5" oninput="update()">
+            </div>
+            <div class="input-row">
+              <!-- isochoric: P2 is free input; other processes: P2 is calculated -->
+              <label id="P2label">P₂ (kPa) ← calculado</label>
+              <input type="number" id="P2" value="500" min="1" max="5000" step="1" readonly class="locked" oninput="update()">
+            </div>
+            <div class="input-row">
+              <label>T₂ (K) ← calculado</label>
+              <input type="number" id="T2" readonly class="locked">
+            </div>
+          </div>
+        </div>
+        <!-- ΔT display -->
+        <div class="result-item" style="margin-top:4px;">
+          <div class="result-label">
+            <div class="result-dot" style="background:var(--yellow);box-shadow:0 0 6px var(--yellow);"></div>
+            ΔT = T₂ − T₁
+          </div>
+          <div class="result-value" id="resultDT" style="color:var(--yellow);">—</div>
+        </div>
+        <div class="units-note">Presión en kPa · Volumen en Litros · Cv = 5/2 R (gas diatómico)</div>
+      </div>
+
+      <!-- Results -->
+      <div class="card">
+        <div class="card-title">Balance Energético</div>
+
+        <div class="equation-bar">
+          <span style="color:var(--accent3);font-weight:700;">ΔU</span>
+          <span class="eq-symbol">=</span>
+          <span style="color:var(--green);font-weight:700;">Q</span>
+          <span class="eq-symbol">+</span>
+          <span style="color:var(--accent2);font-weight:700;">W</span>
+        </div>
+
+        <div class="sign-note">
+          Convenio de signos (sistema como referencia):<br>
+          W &gt; 0 → compresión &nbsp;(trabajo <em>sobre</em> el sistema)<br>
+          W &lt; 0 → expansión &nbsp;&nbsp;&nbsp;(trabajo <em>del</em> sistema)<br>
+          Q &gt; 0 → calor absorbido por el sistema
+        </div>
+
+        <div class="result-item">
+          <div class="result-label">
+            <div class="result-dot" style="background:var(--accent2);box-shadow:0 0 6px var(--accent2);"></div>
+            Trabajo W
+          </div>
+          <div class="result-value val-w" id="resultW">—</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">
+            <div class="result-dot" style="background:var(--green);box-shadow:0 0 6px var(--green);"></div>
+            Calor Q
+          </div>
+          <div class="result-value val-q" id="resultQ">—</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">
+            <div class="result-dot" style="background:var(--accent3);box-shadow:0 0 6px var(--accent3);"></div>
+            ΔU Energía Interna
+          </div>
+          <div class="result-value val-u" id="resultU">—</div>
+        </div>
+        <div class="result-item" style="margin-top:10px;border-color:rgba(0,212,255,0.2);background:rgba(0,212,255,0.04);">
+          <div class="result-label">
+            <div class="result-dot" style="background:var(--accent);box-shadow:0 0 6px var(--accent);"></div>
+            Verificación ΔU = Q + W
+          </div>
+          <div class="result-value" id="resultCheck" style="font-size:11px;">—</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══ RIGHT PANEL ═══ -->
+    <div class="charts-col">
+
+      <!-- PV Diagram -->
+      <div class="chart-wrap">
+        <div class="card-title">
+          Diagrama P-V
+          <span class="badge badge-iso" id="pvBadge">PV<sup>n</sup> = C</span>
+        </div>
+        <canvas id="pvChart" height="350"></canvas>
+      </div>
+
+      <!-- Energy bar chart -->
+      <div class="chart-wrap">
+        <div class="card-title">Balance — 1ª Ley de la Termodinámica</div>
+        <canvas id="barChart" height="200"></canvas>
+      </div>
+
+    </div>
+  </div>
+
+  <div style="text-align:center;margin-top:24px;font-family:var(--mono);font-size:10px;color:var(--text-muted);letter-spacing:2px;">
+    SIMULADOR TERMODINÁMICO · PROCESOS POLITRÓPICOS · PVⁿ = CONST
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// Constants
+// ═══════════════════════════════════════════════════════
+const R_gas  = 8.314;   // J/(mol·K)
+const GAMMA  = 1.4;     // γ for diatomic ideal gas
+const CV_R   = 2.5;     // Cv/R = 5/2  →  Cv = 2.5 R  (diatomic)
+const N_INF  = 1e9;     // sentinel for n → ∞ (isochoric)
+
+// ═══════════════════════════════════════════════════════
+// Global state
+// ═══════════════════════════════════════════════════════
+let n = 1.4;
+let pvChart, barChart;
+
+// ═══════════════════════════════════════════════════════
+// Process metadata
+// ═══════════════════════════════════════════════════════
+const PROC = {
+  isobaric:   {
+    name: 'Proceso Isobárico  (n = 0)',
+    badge: 'P = constante',
+    desc:  'Presión constante. El gas intercambia calor libremente y realiza trabajo de expansión. ΔU = Q + W, con W < 0 en expansión.'
+  },
+  isothermal: {
+    name: 'Proceso Isotérmico  (n = 1)',
+    badge: 'T = constante',
+    desc:  'Temperatura constante → ΔU = 0. Todo el calor absorbido se convierte en trabajo: Q = −W. W = −P₁V₁·ln(V₂/V₁).'
+  },
+  isentropic: {
+    name: 'Proceso Isentrópico  (n = γ = 1.4)',
+    badge: 'PVᵞ = C  (S = cte)',
+    desc:  'Adiabático reversible: Q = 0. El trabajo realizado proviene íntegramente de la energía interna: ΔU = W.'
+  },
+  isochoric: {
+    name: 'Proceso Isocórico  (n → ∞)',
+    badge: 'V = constante',
+    desc:  'Volumen constante → W = 0. Todo el calor absorbido modifica la energía interna: ΔU = Q. Se fuerza V₂ = V₁.'
+  },
+  polytropic: {
+    name: 'Proceso Politrópico general',
+    badge: 'PVⁿ = constante',
+    desc:  'Proceso intermedio PVⁿ = cte. El índice n determina el balance entre calor absorbido y trabajo realizado.'
+  }
+};
+
+// ═══════════════════════════════════════════════════════
+// Detect process type
+// ═══════════════════════════════════════════════════════
+function processType(nv) {
+  if (nv >= N_INF/2)               return 'isochoric';
+  if (Math.abs(nv)        < 0.05)  return 'isobaric';
+  if (Math.abs(nv - 1)    < 0.04)  return 'isothermal';
+  if (Math.abs(nv - GAMMA) < 0.04) return 'isentropic';
+  return 'polytropic';
+}
+
+// ═══════════════════════════════════════════════════════
+// Format a Joule value with appropriate prefix
+// ═══════════════════════════════════════════════════════
+function fmt(val) {
+  if (!isFinite(val)) return '—';
+  const abs = Math.abs(val);
+  let s;
+  if      (abs >= 1e6) s = (val/1e6).toFixed(3) + ' MJ';
+  else if (abs >= 1e3) s = (val/1e3).toFixed(3) + ' kJ';
+  else                 s = val.toFixed(2)        + ' J';
+  return (val >= 0 ? '+' : '') + s;
+}
+
+// ═══════════════════════════════════════════════════════
+// Thermodynamic calculations
+//
+// Sign convention (IUPAC — system as reference):
+//   W > 0  →  compression  (work done ON the system)
+//   W < 0  →  expansion    (work done BY the system)
+//   Q > 0  →  heat absorbed by the system
+//   First Law:  ΔU = Q + W
+//
+// Polytropic work done BY the system:
+//   W_by = ∫PdV = (P₂V₂ − P₁V₁)/(1−n)   [n ≠ 1]
+//   W_by = P₁V₁·ln(V₂/V₁)               [n = 1, isothermal]
+//
+//   W_on_system = −W_by
+//
+// ΔU = Cv·ΔT = (5/2)R·(T₂−T₁)   [1 mol, diatomic ideal gas]
+// Q  = ΔU − W = ΔU + W_by        [from ΔU = Q + W_on]
+// ═══════════════════════════════════════════════════════
+// P2input_kPa is only used when isochoric (user-supplied); ignored otherwise.
+function calculate(P1_kPa, V1_L, V2_L, nv, P2input_kPa) {
+  const P1 = P1_kPa * 1e3;    // Pa
+  const V1 = V1_L   * 1e-3;   // m³
+  const V2 = V2_L   * 1e-3;   // m³
+  const Cv = CV_R * R_gas;    // J/(mol·K)
+
+  const isIsochoric  = (nv >= N_INF/2);
+  const isIsothermal = (!isIsochoric && Math.abs(nv - 1) < 0.04);
+  const isIsobaric   = (!isIsochoric && Math.abs(nv) < 0.05);
+
+  let P2, W_by;
+
+  if (isIsochoric) {
+    // V is constant; P2 is freely set by the user → determines T2
+    P2   = (P2input_kPa || P1_kPa) * 1e3;
+    W_by = 0;   // no volume change → no work
+  } else if (isIsothermal) {
+    P2   = P1 * V1 / V2;
+    W_by = P1 * V1 * Math.log(V2 / V1);
+  } else if (isIsobaric) {
+    P2   = P1;
+    W_by = P1 * (V2 - V1);
+  } else {
+    P2   = P1 * Math.pow(V1 / V2, nv);
+    W_by = (P2 * V2 - P1 * V1) / (1 - nv);
+  }
+
+  // W on system  (positive = compression, negative = expansion)
+  const W = -W_by;
+
+  // Temperatures via ideal gas law: PV = nRT  (1 mol)
+  const T1 = P1 * V1 / R_gas;
+  const T2 = isIsochoric
+    ? P2 * V1 / R_gas          // isochoric: V is constant, use V1
+    : P2 * V2 / R_gas;
+  const dT = T2 - T1;
+
+  // ΔU = Cv·ΔT
+  const dU = Cv * dT;
+
+  // Q = ΔU − W  (First Law: ΔU = Q + W  →  Q = ΔU − W)
+  const Q = dU - W;
+
+  return { P2: P2 / 1e3, W, Q, dU, T1, T2, dT };
+}
+
+// ═══════════════════════════════════════════════════════
+// Generate PV curve points (L, kPa)
+// ═══════════════════════════════════════════════════════
+// P2_kPa is used for isochoric vertical line endpoint
+function pvCurve(P1_kPa, V1_L, V2_L, nv, P2_kPa, nPts = 150) {
+  const P1 = P1_kPa * 1e3;
+  const V1 = V1_L   * 1e-3;
+  const V2 = V2_L   * 1e-3;
+
+  const isIsochoric  = (nv >= N_INF/2);
+  const isIsothermal = (!isIsochoric && Math.abs(nv - 1) < 0.04);
+  const isIsobaric   = (!isIsochoric && Math.abs(nv) < 0.05);
+
+  const pts = [];
+
+  if (isIsochoric) {
+    // Vertical line from (V1, P1) → (V1, P2)  — real P2 from user input
+    const P2 = (P2_kPa || P1_kPa) * 1e3;
+    for (let i = 0; i <= nPts; i++) {
+      const t = i / nPts;
+      pts.push({ x: V1 * 1e3, y: (P1 + t * (P2 - P1)) / 1e3 });
+    }
+  } else {
+    const vMin = Math.min(V1, V2);
+    const vMax = Math.max(V1, V2);
+    for (let i = 0; i <= nPts; i++) {
+      const V = vMin + (i / nPts) * (vMax - vMin);
+      let P;
+      if      (isIsobaric)   P = P1;
+      else if (isIsothermal) P = P1 * V1 / V;
+      else                   P = P1 * Math.pow(V1 / V, nv);
+      pts.push({ x: V * 1e3, y: P / 1e3 });
+    }
+    // Ensure direction: state 1 first
+    if (V1 > V2) pts.reverse();
+  }
+  return pts;
+}
+
+// ═══════════════════════════════════════════════════════
+// Main update
+// ═══════════════════════════════════════════════════════
+function update() {
+  const P1 = parseFloat(document.getElementById('P1').value) || 100;
+  const V1 = parseFloat(document.getElementById('V1').value) || 10;
+  let   V2 = parseFloat(document.getElementById('V2').value) || 2;
+  const isIsochoric = (n >= N_INF/2);
+
+  // Isochoric: V2 locked to V1
+  if (isIsochoric) {
+    V2 = V1;
+    document.getElementById('V2').value = V1;
+  }
+
+  if (V1 <= 0 || V2 <= 0 || P1 <= 0) return;
+
+  // For isochoric: read P2 from its input field (user-editable)
+  const P2input = isIsochoric
+    ? (parseFloat(document.getElementById('P2').value) || P1)
+    : null;
+
+  const res = calculate(P1, V1, V2, n, P2input);
+
+  // Update P2 field: readonly for non-isochoric, editable for isochoric
+  if (!isIsochoric) {
+    document.getElementById('P2').value = res.P2.toFixed(2);
+  }
+  // (isochoric: P2 field already has the user value, don't overwrite)
+
+  // Temperatures
+  document.getElementById('T1').value = res.T1.toFixed(2);
+  document.getElementById('T2').value = res.T2.toFixed(2);
+  const fmtT = v => (v >= 0 ? '+' : '') + v.toFixed(2) + ' K';
+  document.getElementById('resultDT').textContent = fmtT(res.dT);
+
+  // Energy results
+  document.getElementById('resultW').textContent = fmt(res.W);
+  document.getElementById('resultQ').textContent = fmt(res.Q);
+  document.getElementById('resultU').textContent = fmt(res.dU);
+
+  // Verify ΔU = Q + W
+  const diff = Math.abs(res.dU - (res.Q + res.W));
+  const checkEl = document.getElementById('resultCheck');
+  checkEl.textContent = diff < 0.5 ? '✓ Verificado' : `Error = ${fmt(diff)}`;
+  checkEl.style.color = diff < 0.5 ? 'var(--green)' : 'var(--red)';
+
+  updatePVChart(P1, V1, V2, res.P2, n);
+  updateBarChart(res.W, res.Q, res.dU);
+}
+
+// When V1 changes: copy to V2 if isochoric; recalc P1 if isothermal with fixed T1
+function onV1Change() {
+  if (n >= N_INF/2) {
+    const V1 = parseFloat(document.getElementById('V1').value) || 10;
+    document.getElementById('V2').value = V1;
+  }
+  // In isothermal mode T1 is the fixed quantity → P1 must adjust with V1
+  if (processType(n) === 'isothermal') {
+    const T1val = parseFloat(document.getElementById('T1').value);
+    const V1val = parseFloat(document.getElementById('V1').value) || 10;
+    if (T1val > 0) {
+      const P1new = (R_gas * T1val) / (V1val * 1e-3) / 1e3;
+      document.getElementById('P1').value = P1new.toFixed(2);
+    }
+  }
+  update();
+}
+
+// ═══════════════════════════════════════════════════════
+// PV Chart
+// ═══════════════════════════════════════════════════════
+function initPVChart() {
+  const ctx = document.getElementById('pvChart').getContext('2d');
+  pvChart = new Chart(ctx, {
+    type: 'scatter',
+    data: {
+      datasets: [
+        {
+          label: 'Proceso',
+          data: [],
+          showLine: true,
+          borderColor: '#00d4ff',
+          backgroundColor: 'rgba(0,212,255,0.07)',
+          borderWidth: 2.5,
+          pointRadius: 0,
+          fill: 'origin',
+          tension: 0.2,
+          order: 3
+        },
+        {
+          label: 'Estado 1',
+          data: [],
+          pointRadius: 11,
+          pointHoverRadius: 14,
+          backgroundColor: '#00d4ff',
+          borderColor: '#fff',
+          borderWidth: 2,
+          showLine: false,
+          order: 1
+        },
+        {
+          label: 'Estado 2',
+          data: [],
+          pointRadius: 11,
+          pointHoverRadius: 14,
+          backgroundColor: '#ff6b35',
+          borderColor: '#fff',
+          borderWidth: 2,
+          showLine: false,
+          order: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      animation: { duration: 250 },
+      plugins: {
+        legend: {
+          labels: { color: '#94a3b8', font: { family: 'Space Mono', size: 11 }, boxWidth: 12 }
+        },
+        tooltip: {
+          backgroundColor: '#111827',
+          titleColor: '#00d4ff',
+          bodyColor: '#e2e8f0',
+          borderColor: '#1e2d45',
+          borderWidth: 1,
+          titleFont: { family: 'Space Mono', size: 11 },
+          bodyFont:  { family: 'Space Mono', size: 11 },
+          callbacks: {
+            label: ctx => `P = ${ctx.parsed.y.toFixed(1)} kPa,  V = ${ctx.parsed.x.toFixed(2)} L`
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Volumen V  (L)', color: '#64748b', font: { family: 'Space Mono', size: 11 } },
+          grid:  { color: 'rgba(30,45,69,0.8)' },
+          ticks: { color: '#64748b', font: { family: 'Space Mono', size: 10 } }
+        },
+        y: {
+          title: { display: true, text: 'Presión P  (kPa)', color: '#64748b', font: { family: 'Space Mono', size: 11 } },
+          grid:  { color: 'rgba(30,45,69,0.8)' },
+          ticks: { color: '#64748b', font: { family: 'Space Mono', size: 10 } }
+        }
+      }
+    }
+  });
+}
+
+function updatePVChart(P1, V1, V2, P2, nv) {
+  const curve = pvCurve(P1, V1, V2, nv, P2);
+
+  pvChart.data.datasets[0].data = curve;
+  pvChart.data.datasets[1].data = [{ x: V1, y: P1 }];
+  pvChart.data.datasets[2].data = [{ x: V2, y: P2 }];
+
+  // Auto-scale
+  const allV = curve.map(p => p.x).concat([V1, V2]);
+  const allP = curve.map(p => p.y).concat([P1, P2]);
+  const vSpan = Math.max(...allV) - Math.min(...allV) || 2;
+  const pSpan = Math.max(...allP) - Math.min(...allP) || 20;
+
+  pvChart.options.scales.x.min = Math.max(0, Math.min(...allV) - vSpan * 0.18);
+  pvChart.options.scales.x.max = Math.max(...allV) + vSpan * 0.18;
+  pvChart.options.scales.y.min = Math.max(0, Math.min(...allP) - pSpan * 0.18);
+  pvChart.options.scales.y.max = Math.max(...allP) + pSpan * 0.18;
+
+  pvChart.update();
+}
+
+// ═══════════════════════════════════════════════════════
+// Bar Chart
+// ═══════════════════════════════════════════════════════
+function initBarChart() {
+  const ctx = document.getElementById('barChart').getContext('2d');
+  barChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['W  (Trabajo)', 'Q  (Calor)', 'ΔU  (En. Interna)'],
+      datasets: [{
+        data: [0, 0, 0],
+        backgroundColor: ['rgba(255,107,53,0.7)', 'rgba(16,185,129,0.7)', 'rgba(124,58,237,0.7)'],
+        borderColor:      ['#ff6b35', '#10b981', '#7c3aed'],
+        borderWidth: 1.5,
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      animation: { duration: 300 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111827',
+          titleColor: '#00d4ff',
+          bodyColor: '#e2e8f0',
+          borderColor: '#1e2d45',
+          borderWidth: 1,
+          titleFont: { family: 'Space Mono', size: 10 },
+          bodyFont:  { family: 'Space Mono', size: 10 },
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y;
+              return ` ${v >= 0 ? '+' : ''}${(v/1000).toFixed(3)} kJ`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid:  { display: false },
+          ticks: { color: '#64748b', font: { family: 'Space Mono', size: 10 } }
+        },
+        y: {
+          grid: { color: 'rgba(30,45,69,0.8)' },
+          ticks: {
+            color: '#64748b',
+            font: { family: 'Space Mono', size: 9 },
+            callback: v => (v/1000).toFixed(2) + ' kJ'
+          }
+        }
+      }
+    }
+  });
+}
+
+function updateBarChart(W, Q, dU) {
+  barChart.data.datasets[0].data = [W, Q, dU];
+  barChart.data.datasets[0].backgroundColor = [
+    W  >= 0 ? 'rgba(255,107,53,0.75)' : 'rgba(255,107,53,0.3)',
+    Q  >= 0 ? 'rgba(16,185,129,0.75)' : 'rgba(239,68,68,0.55)',
+    dU >= 0 ? 'rgba(124,58,237,0.75)' : 'rgba(124,58,237,0.35)'
+  ];
+  barChart.update();
+}
+
+// ═══════════════════════════════════════════════════════
+// n display & UI sync
+// ═══════════════════════════════════════════════════════
+function updateNDisplay() {
+  const isInf = (n >= N_INF/2);
+  const type  = processType(n);
+  const info  = PROC[type];
+
+  // n numeric display
+  document.getElementById('nDisplay').textContent = isInf ? '∞' : n.toFixed(2);
+
+  // Process name & description
+  document.getElementById('processName').textContent = info.name;
+  document.getElementById('processInfo').textContent  = info.desc;
+
+  // PV badge
+  document.getElementById('pvBadge').textContent = info.badge;
+
+  // Slider visual position
+  document.getElementById('nSlider').value = isInf ? 1.6 : n;
+
+  // Active button
+  document.querySelectorAll('.btn-quick').forEach(b => b.classList.remove('active'));
+  const btns = document.querySelectorAll('.btn-quick');
+  if (type === 'isobaric')   btns[0].classList.add('active');
+  if (type === 'isothermal') btns[1].classList.add('active');
+  if (type === 'isentropic') btns[2].classList.add('active');
+  if (type === 'isochoric')  btns[3].classList.add('active');
+
+  // V2 lock + P2 editability for isochoric
+  const v2Input = document.getElementById('V2');
+  const v2Pill  = document.getElementById('v2Pill');
+  const p2Input = document.getElementById('P2');
+  const p2Label = document.getElementById('P2label');
+  if (isInf) {
+    v2Input.readOnly = true;
+    v2Input.classList.add('locked');
+    v2Pill.style.display = 'inline-block';
+    // P2 becomes user-editable
+    p2Input.readOnly = false;
+    p2Input.classList.remove('locked');
+    p2Label.textContent = 'P₂ (kPa) ← ingrese valor';
+  } else {
+    v2Input.readOnly = false;
+    v2Input.classList.remove('locked');
+    v2Pill.style.display = 'none';
+    // P2 goes back to calculated/readonly
+    p2Input.readOnly = true;
+    p2Input.classList.add('locked');
+    p2Label.textContent = 'P₂ (kPa) ← calculado';
+  }
+
+  // T1 editability: free input only for isothermal (T is the defining parameter)
+  const t1Input = document.getElementById('T1');
+  const t1Label = document.getElementById('T1label');
+  const isIsothermal = (type === 'isothermal');
+  if (isIsothermal) {
+    t1Input.readOnly = false;
+    t1Input.classList.remove('locked');
+    t1Label.textContent = 'T₁ (K) ← ingrese valor';
+  } else {
+    t1Input.readOnly = true;
+    t1Input.classList.add('locked');
+    t1Label.textContent = 'T₁ (K) ← calculado';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// onT1Change — only active in isothermal mode
+// Recalculates P1 = R·T1/V1 and triggers full update
+// ═══════════════════════════════════════════════════════
+function onT1Change() {
+  const T1val = parseFloat(document.getElementById('T1').value);
+  const V1val = parseFloat(document.getElementById('V1').value) || 10;
+  if (T1val > 0 && V1val > 0) {
+    // P1 = R·T / V  (1 mol, Pa → kPa)
+    const P1new = (R_gas * T1val) / (V1val * 1e-3) / 1e3;
+    document.getElementById('P1').value = P1new.toFixed(2);
+  }
+  update();
+}
+
+// ═══════════════════════════════════════════════════════
+// setN — called by quick-buttons and slider
+// ═══════════════════════════════════════════════════════
+function setN(val) {
+  if (val === 'inf') {
+    n = N_INF;
+    // Immediately copy V1 → V2
+    const V1 = parseFloat(document.getElementById('V1').value) || 10;
+    document.getElementById('V2').value = V1;
+  } else {
+    n = parseFloat(val);
+  }
+  updateNDisplay();
+  update();
+}
+
+document.getElementById('nSlider').addEventListener('input', function () {
+  // The slider goes 0 → 1.6; treat max (1.6) as the polytropic n = 1.6
+  // (not isochoric — isochoric is only via button)
+  n = parseFloat(this.value);
+  updateNDisplay();
+  update();
+});
+
+// ═══════════════════════════════════════════════════════
+// Bootstrap
+// ═══════════════════════════════════════════════════════
+initPVChart();
+initBarChart();
+updateNDisplay();
+update();
+</script>
+</body>
+</html>
